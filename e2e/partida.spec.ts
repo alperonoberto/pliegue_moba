@@ -15,6 +15,11 @@ async function enter(browser: Browser, sala: string, name: string): Promise<Page
   return page;
 }
 
+// Playwright no cierra solo los contextos creados a mano, y cada partida abierta sigue dibujando.
+test.afterEach(async ({ browser }) => {
+  await Promise.all(browser.contexts().map((c) => c.close()));
+});
+
 const inspect = (page: Page) => page.evaluate(() => (window as any).pliegue.inspect());
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 async function rightClick(page: Page, p: Point) {
