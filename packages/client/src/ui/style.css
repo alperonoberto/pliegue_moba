@@ -1,0 +1,54 @@
+:root {
+  --papel: #fffaf0;
+  --mesa: #c9b899;
+  --tinta: #2b2620;
+  --lapiz: #6b6353;
+  --indigo: #2a3b8f;
+  --bermellon: #9e2c1b;
+  color: var(--tinta);
+  font: 15px/1.45 system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--mesa); overflow: hidden; }
+#juego { position: fixed; inset: 0; }
+#juego canvas { display: block; touch-action: none; }
+#ui { position: fixed; inset: 0; pointer-events: none; }
+#ui button, #ui form { pointer-events: auto; }
+
+.menu { height: 100%; display: grid; place-items: center; padding: 16px; }
+.card {
+  width: min(360px, 100%);
+  padding: 32px 28px 28px;
+  background: linear-gradient(225deg, transparent 28px, var(--papel) 28.5px);
+  filter: drop-shadow(0 6px 10px rgb(43 38 32 / 0.25));
+  display: grid;
+  gap: 10px;
+}
+.card h1 { margin: 0; font-size: 40px; line-height: 1; letter-spacing: -0.02em; color: var(--indigo); }
+.card p { margin: 0 0 8px; }
+.card label { font-weight: 600; }
+.card input { font: inherit; padding: 10px; border: 1px solid var(--lapiz); background: #fff; color: inherit; }
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 14px;
+  border: 0;
+  background: var(--indigo);
+  color: #fff;
+  cursor: pointer;
+}
+button:hover { background: #1f2d70; }
+button:disabled { opacity: 0.6; cursor: default; }
+:focus-visible { outline: 3px solid #e0a020; outline-offset: 2px; }
+.error { color: var(--bermellon); font-weight: 600; }
+
+.panel { position: absolute; margin: 0; padding: 8px 12px; background: rgb(255 250 240 / 0.92); }
+.room { top: 12px; left: 12px; display: flex; align-items: center; gap: 12px; }
+.room button { padding: 5px 10px; font-size: 13px; }
+.stats { top: 12px; right: 12px; display: grid; grid-template-columns: auto auto; gap: 2px 14px; font-size: 13px; }
+.stats dt { color: var(--lapiz); }
+.stats dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.help { bottom: 12px; left: 12px; font-size: 13px; }
+kbd { font: inherit; font-weight: 600; margin-left: 6px; }
+kbd:first-child { margin-left: 0; }
+.notice { top: 40%; left: 50%; translate: -50%; font-weight: 600; padding: 14px 20px; }
