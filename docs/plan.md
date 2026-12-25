@@ -39,8 +39,10 @@
 
 - [x] **0. Base y red:** dos navegadores en la misma sala, probados con 100 ms de latencia simulada.
 - [x] **1. Combate:** una calle, dos campeones (Dardo y Grapa), súbditos, torres, niebla y victoria.
-- [ ] **2. Jugar con amigos:** bots y despliegue.
+- [ ] **2. Jugar con amigos:** bots (hecho) y despliegue (imagen lista; falta elegir alojamiento).
 - [ ] **3. Juego completo:** mapa 3v3, jungla, corriente, dragón, seis campeones, niveles y unos 12 objetos.
 - [ ] **4. Pulido:** sonido, efectos, señales de equipo, opciones gráficas y equilibrio.
+
+Equilibrio pendiente: entre bots, Dardo gana a Grapa unas 3 de cada 4 partidas, y más en 2 contra 2, con bajas parecidas o a favor de Grapa. Matar aún no da ventaja, así que se revisará con `pnpm equilibrio` cuando haya oro y niveles, en la fase 3.
 
 Fuera de la primera versión: cuentas, clasificatorias, móvil, aspectos y 5v5.

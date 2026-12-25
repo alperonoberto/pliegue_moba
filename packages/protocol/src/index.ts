@@ -43,6 +43,8 @@ export const PlayerState = schema(
     champion: t.uint8(),
     unit: t.uint32(),
     connected: t.boolean(),
+    /** Lo maneja el ordenador. */
+    bot: t.boolean(),
     kills: t.uint16(),
     deaths: t.uint16(),
     /** Tick de reaparición; 0 si está vivo. */
@@ -85,6 +87,8 @@ export const MatchState = schema(
     phase: t.uint8().default(Phase.Waiting),
     startTick: t.uint32().default(0),
     winner: t.uint8().default(0),
+    /** Nivel de los bots (`Difficulty`). */
+    level: t.uint8().default(1),
     players: t.map(PlayerState),
     /** Clave: identificador de la unidad. */
     units: t.map(UnitState).view(),
@@ -105,6 +109,10 @@ export const Msg = {
   /** Antes de empezar: elegir campeón y dar comienzo a la partida. */
   Champion: "k",
   Start: "g",
+  /** Antes de empezar: añadir un bot a un equipo, quitarlo y elegir su nivel. */
+  AddBot: "b",
+  KickBot: "x",
+  Level: "l",
   /** Del servidor al cliente: lo ocurrido en un tick. */
   Events: "e",
 } as const;

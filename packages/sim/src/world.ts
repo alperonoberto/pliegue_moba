@@ -236,6 +236,8 @@ export class World {
   }
 
   private runMove(hero: Hero, cmd: MoveOrder): void {
+    // Insistir sobre el mismo objetivo no debe interrumpir el golpe que ya está saliendo.
+    if (cmd.type === "attack" && hero.ordered?.id === cmd.target && hero.ordered.alive) return;
     // Cancelar un ataque antes de que salga no gasta el turno.
     if (hero.windup > 0) hero.attackReady = this.tick;
     hero.ordered = hero.target = null;

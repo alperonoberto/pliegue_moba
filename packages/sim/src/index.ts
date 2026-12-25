@@ -7,3 +7,4 @@ export * from "./stats.ts";
 export * from "./unit.ts";
 export * from "./events.ts";
 export * from "./world.ts";
+export * from "./bot.ts";

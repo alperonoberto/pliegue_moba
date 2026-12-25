@@ -2,7 +2,7 @@
 
 MOBA 3v3 de papel y tinta para navegador. Dos clanes de origami, Índigo y Bermellón, se disputan un escritorio gigante.
 
-**Estado: fase 1.** Se pueden jugar partidas completas de hasta 3 contra 3 en una calle, con dos campeones (Dardo y Grapa), súbditos, torres y niebla de guerra. El [plan completo](docs/plan.md) explica lo que viene después.
+**Estado: fase 2, a falta de publicarlo.** Se pueden jugar partidas completas de hasta 3 contra 3 en una calle, con dos campeones (Dardo y Grapa), súbditos, torres, niebla de guerra y bots que cubren los huecos. El [plan completo](docs/plan.md) explica lo que viene después.
 
 ## Empezar
 
@@ -16,7 +16,7 @@ pnpm install
 pnpm dev
 ```
 
-Abre http://localhost:5173, entra en la sala y copia el enlace en otra ventana. Elegid campeón y pulsad **Empezar partida**. Gana quien derribe el Gran Sello del rival; antes hay que tirar sus dos tinteros, en orden.
+Abre http://localhost:5173, entra en la sala y copia el enlace en otra ventana. Elegid campeón, añadid bots si faltan jugadores y pulsad **Empezar partida**. Para jugar con amigos por internet, mira [docs/despliegue.md](docs/despliegue.md). Gana quien derribe el Gran Sello del rival; antes hay que tirar sus dos tinteros, en orden.
 
 | Control | Acción |
 |---|---|
@@ -56,6 +56,7 @@ pnpm start
 | `pnpm test` | Reglas, combate, predicción, interpolación, niebla y salas |
 | `pnpm e2e` | Dos navegadores en la misma sala con 100 ms de latencia (requiere `pnpm build`) |
 | `pnpm carga` | Red y CPU con 6 campeones y 54 súbditos peleando a la vez |
+| `pnpm equilibrio` | Enfrenta a los bots entre sí para medir el equilibrio y la duración |
 | `pnpm check` | Tipos, pruebas, compilación y navegadores |
 
 La primera vez, `pnpm e2e` necesita `pnpm exec playwright install chromium`.

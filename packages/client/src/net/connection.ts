@@ -1,6 +1,6 @@
 import { Client, type Room } from "@colyseus/sdk";
 import { MatchState, Msg, packPosition, parseRoomCode, ROOM_NAME, type JoinOptions } from "@pliegue/protocol";
-import type { Point, Slot } from "@pliegue/sim";
+import type { Difficulty, Point, Slot, Team } from "@pliegue/sim";
 
 const params = new URLSearchParams(location.search);
 
@@ -30,6 +30,37 @@ export async function joinMatch(options: JoinOptions): Promise<MatchRoom> {
   return room;
 }
 
+const SEAT_KEY = "pliegue.sitio";
+
+/** Al cerrar o recargar la página, apunta el sitio para poder recuperarlo. Vale solo para esta pestaña. */
+export function saveSeat(sala: string, room: MatchRoom): void {
+  try {
+    sessionStorage.setItem(SEAT_KEY, JSON.stringify([sala, room.reconnectionToken]));
+  } catch {}
+}
+
+/** Vuelve al sitio que se tenía antes de recargar, o devuelve undefined si no había o ya se ha perdido. */
+export async function recoverSeat(sala: string): Promise<MatchRoom | undefined> {
+  let token: string | undefined;
+  try {
+    const [savedSala, saved] = JSON.parse(sessionStorage.getItem(SEAT_KEY) ?? "[]");
+    sessionStorage.removeItem(SEAT_KEY);
+    if (savedSala === sala) token = saved;
+  } catch {}
+  if (!token) return undefined;
+  // El servidor puede tardar un momento en enterarse de que la página anterior se cerró.
+  for (let i = 0; i < 4; i++) {
+    try {
+      const room = await new Client(serverUrl()).reconnect<MatchState>(token, MatchState);
+      room.reconnection.minUptime = 1000;
+      return room;
+    } catch {
+      await new Promise((r) => setTimeout(r, 400));
+    }
+  }
+  return undefined;
+}
+
 /** Envía los clics y habilidades, con posiciones ya empaquetadas. */
 export const send = {
   move: (room: MatchRoom, seq: number, p: Point) => room.send(Msg.Move, [seq, packPosition(p.x), packPosition(p.y)]),
@@ -39,4 +70,7 @@ export const send = {
   cast: (room: MatchRoom, slot: Slot, p: Point) => room.send(Msg.Cast, [slot, packPosition(p.x), packPosition(p.y)]),
   champion: (room: MatchRoom, id: number) => room.send(Msg.Champion, id),
   start: (room: MatchRoom) => room.send(Msg.Start),
+  addBot: (room: MatchRoom, team: Team) => room.send(Msg.AddBot, team),
+  kickBot: (room: MatchRoom, id: string) => room.send(Msg.KickBot, id),
+  level: (room: MatchRoom, level: Difficulty) => room.send(Msg.Level, level),
 };

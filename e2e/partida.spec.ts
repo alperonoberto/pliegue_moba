@@ -107,3 +107,27 @@ test("se puede cambiar de equipo antes de empezar", async ({ browser }) => {
   // Ahora son aliados y se ven.
   await expect.poll(async () => (await inspect(berto)).units.filter((u: any) => u.kind === 0).length).toBe(2);
 });
+
+test("una persona sola juega contra bots, y al recargar la página conserva su sitio", async ({ browser }) => {
+  const ana = await enter(browser, "prueba4", "Ana");
+  await ana.getByRole("button", { name: "Completar con bots" }).click();
+  await expect(ana.getByText("(bot)")).toHaveCount(5);
+  await ana.getByRole("button", { name: /^Quitar a/ }).first().click();
+  await expect(ana.getByText("(bot)")).toHaveCount(4);
+  await ana.getByRole("radio", { name: "Fácil" }).check();
+  await ana.getByRole("button", { name: "Empezar partida" }).click();
+  const { me } = await inspect(ana);
+  // Su aliado bot sale de la base por su cuenta.
+  await expect.poll(async () => (await inspect(ana)).units.some((u: any) => u.kind === 0 && u.id !== me.id && u.x > 900), { timeout: 15_000 }).toBe(true);
+
+  await ana.reload();
+  await ana.waitForFunction(() => (window as any).pliegue?.inspect().me);
+  const back = await inspect(ana);
+  expect(back.phase).toBe(1);
+  // Al recuperar el sitio vuelve a mandar la persona: la orden se cumple.
+  await rightClick(ana, { x: back.me.x, y: back.me.y - 250 });
+  await ana.waitForTimeout(1500);
+  const s = await inspect(ana);
+  expect(back.me.y - s.me.y).toBeGreaterThan(150);
+  expect(distance(s.me, s.truth)).toBeLessThan(1);
+});

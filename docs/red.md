@@ -41,3 +41,10 @@ Los disparos, golpes, habilidades y caídas viajan como listas de números (`pac
 
 - Colyseus usa WebSocket, que va sobre TCP: si se pierde un paquete, los siguientes esperan. En redes con muchas pérdidas habrá tirones. Colyseus ofrece WebTransport, que lo evitaría, pero lo marca como experimental y Safari no lo admite.
 - Los proyectiles rectos y los avisos de zona se envían a los dos equipos, porque pueden entrar en la visión más tarde. El cliente no los dibuja dentro de la niebla, pero alguien que modifique el suyo podría verlos.
+
+## Quien se va y quien vuelve
+
+- Si se corta la conexión, el servidor guarda el sitio 60 segundos. Durante la partida, un bot juega mientras tanto.
+- Recargar la página recupera el mismo sitio: la pestaña apunta su clave de reconexión al cerrarse.
+- Quien no vuelve deja su campeón a un bot. Quien llega con la partida empezada ocupa el lugar de un bot.
+- Los bots deciden en el servidor con las mismas órdenes que una persona, y solo con lo que ve su equipo.

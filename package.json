@@ -14,6 +14,7 @@
     "typecheck": "pnpm -r typecheck && tsc --noEmit",
     "test": "vitest run",
     "carga": "pnpm --filter @pliegue/server carga",
+    "equilibrio": "pnpm --filter @pliegue/server exec tsx test/equilibrio.ts",
     "e2e": "playwright test --trace off",
     "check": "pnpm typecheck && pnpm test && pnpm build && pnpm e2e"
   },

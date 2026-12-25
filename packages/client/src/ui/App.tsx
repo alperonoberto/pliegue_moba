@@ -1,8 +1,8 @@
 import { MAX_NAME_LENGTH, Phase, TEAM_SIZE } from "@pliegue/protocol";
-import { CHAMPIONS, SLOTS, Team } from "@pliegue/sim";
+import { CHAMPIONS, Difficulty, SLOTS, Team } from "@pliegue/sim";
 import { useSignal } from "@preact/signals";
 import { MINIMAP_SIZE } from "../render/minimap.ts";
-import { clock, cooldowns, errorText, feed, hero, phase, roster, stats, status, winner, type RosterEntry } from "./store.ts";
+import { clock, cooldowns, errorText, feed, hero, level, phase, roster, stats, status, winner, type RosterEntry } from "./store.ts";
 
 const NAME_KEY = "pliegue.nombre";
 const TEAM_NAMES = { [Team.Indigo]: "Índigo", [Team.Bermellon]: "Bermellón" };
@@ -27,6 +27,9 @@ export interface Actions {
   onChampion: (id: number) => void;
   onSwitchTeam: (team: Team) => void;
   onStart: () => void;
+  onAddBot: (team: Team) => void;
+  onKickBot: (id: string) => void;
+  onLevel: (level: Difficulty) => void;
 }
 
 export function App({ sala, ...actions }: { sala: string } & Actions) {
@@ -150,11 +153,15 @@ function Feed() {
   );
 }
 
-function Lobby({ onChampion, onSwitchTeam, onStart }: Actions) {
+function Lobby({ onChampion, onSwitchTeam, onStart, onAddBot, onKickBot, onLevel }: Actions) {
   const me = roster.value.find((p) => p.me);
   if (!me) return null;
   const other = me.team === Team.Indigo ? Team.Bermellon : Team.Indigo;
-  const full = roster.value.filter((p) => p.team === other).length >= TEAM_SIZE;
+  // Una persona siempre puede ocupar el sitio de un bot.
+  const full = roster.value.filter((p) => p.team === other && !p.bot).length >= TEAM_SIZE;
+  const gaps = [Team.Indigo, Team.Bermellon].flatMap((team) =>
+    Array<Team>(Math.max(0, TEAM_SIZE - roster.value.filter((p) => p.team === team).length)).fill(team),
+  );
   return (
     <section class={`panel lobby ${me.team === Team.Indigo ? "right" : "left"}`} aria-label="Preparación">
       <div class="champions">
@@ -168,12 +175,23 @@ function Lobby({ onChampion, onSwitchTeam, onStart }: Actions) {
       <Abilities champion={me.champion} />
       <div class="teams">
         {[Team.Indigo, Team.Bermellon].map((team) => (
-          <TeamList key={team} team={team} />
+          <TeamList key={team} team={team} onAddBot={onAddBot} onKickBot={onKickBot} />
         ))}
       </div>
+      <fieldset class="level">
+        <legend>Nivel de los bots</legend>
+        {([[Difficulty.Easy, "Fácil"], [Difficulty.Normal, "Normal"]] as const).map(([value, label]) => (
+          <label key={value}>
+            <input type="radio" name="nivel" checked={level.value === value} onChange={() => onLevel(value)} /> {label}
+          </label>
+        ))}
+      </fieldset>
       <div class="actions">
         <button type="button" onClick={onStart}>
           Empezar partida
+        </button>
+        <button type="button" class="secondary" disabled={gaps.length === 0} onClick={() => gaps.forEach(onAddBot)}>
+          Completar con bots
         </button>
         <button type="button" class="secondary" disabled={full} onClick={() => onSwitchTeam(other)}>
           Pasar a {TEAM_NAMES[other]}
@@ -206,26 +224,38 @@ function Abilities({ champion }: { champion: number }) {
   );
 }
 
-function TeamList({ team }: { team: Team }) {
+function TeamList({ team, onAddBot, onKickBot }: { team: Team } & Pick<Actions, "onAddBot" | "onKickBot">) {
   const list = roster.value.filter((p) => p.team === team);
   return (
     <div>
       <h2 class={teamClass(team)}>{TEAM_NAMES[team]}</h2>
       <ul>
         {list.map((p) => (
-          <Player key={p.id} {...p} />
+          <Player key={p.id} {...p} onKick={p.bot ? () => onKickBot(p.id) : undefined} />
         ))}
-        {list.length === 0 && <li class="empty">Nadie todavía</li>}
+        {list.length < TEAM_SIZE && (
+          <li>
+            <button type="button" class="link" aria-label={`Añadir bot a ${TEAM_NAMES[team]}`} onClick={() => onAddBot(team)}>
+              Añadir bot
+            </button>
+          </li>
+        )}
       </ul>
     </div>
   );
 }
 
-function Player({ name, champion, connected, me }: RosterEntry) {
+function Player({ name, champion, connected, bot, me, onKick }: RosterEntry & { onKick?: () => void }) {
   return (
     <li>
       {me ? <strong>{name}</strong> : name} · {CHAMPIONS[champion]!.name}
+      {bot && " (bot)"}
       {!connected && " (sin conexión)"}
+      {onKick && (
+        <button type="button" class="link kick" aria-label={`Quitar a ${name}`} onClick={onKick}>
+          Quitar
+        </button>
+      )}
     </li>
   );
 }

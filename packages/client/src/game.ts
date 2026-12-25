@@ -11,7 +11,7 @@ import { drawMinimap } from "./render/minimap.ts";
 import { TEAM_COLORS } from "./render/palette.ts";
 import type { Scene } from "./render/scene.ts";
 import type { UnitView } from "./render/unitView.ts";
-import { announce, clock, cooldowns, hero, phase, roster, stats, status, winner } from "./ui/store.ts";
+import { announce, clock, cooldowns, hero, level, phase, roster, stats, status, winner } from "./ui/store.ts";
 
 /** Con el botón pulsado, el destino se actualiza como mucho cada tantos ms. */
 const DRAG_INTERVAL = 100;
@@ -250,6 +250,8 @@ export class Game {
       this.me = undefined;
       return;
     }
+    // Mientras no había conexión, un bot ha dado órdenes por nosotros: la numeración sigue desde las suyas.
+    this.seq = Math.max(this.seq, h.ackSeq);
     const u = entity.view.state;
     const truth: Truth = {
       ackSeq: h.ackSeq,
@@ -409,11 +411,12 @@ export class Game {
     const { state, sessionId } = this.room;
     phase.value = state.phase as typeof phase.value;
     winner.value = state.winner as Team;
+    level.value = state.level as typeof level.value;
     const seconds = Math.max(0, Math.floor((state.tick - state.startTick) / TICK_RATE));
     clock.value = seconds;
 
     const list = [...state.players.entries()].map(([id, p]) => ({
-      id, name: p.name, team: p.team as Team, champion: p.champion, kills: p.kills, deaths: p.deaths, connected: p.connected, me: id === sessionId,
+      id, name: p.name, team: p.team as Team, champion: p.champion, kills: p.kills, deaths: p.deaths, connected: p.connected, bot: p.bot, me: id === sessionId,
     }));
     if (JSON.stringify(list) !== JSON.stringify(roster.value)) roster.value = list;
 
