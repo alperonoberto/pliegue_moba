@@ -1,12 +1,30 @@
-import { createBody, DT, moveTo, NavGrid, stepBody, stop, type Body } from "@pliegue/sim";
+import { chase, createBody, DT, moveTo, stepBody, startDash, stop, type Body, type NavGrid, type Point } from "@pliegue/sim";
 
-interface Order {
+/** Órdenes que mueven al jugador local y que se predicen. */
+export type Order =
+  | { readonly type: "move"; readonly x: number; readonly y: number }
+  | { readonly type: "stop" }
+  /** `reach` es la distancia a la que se deja de perseguir. */
+  | { readonly type: "attack"; readonly target: number; readonly reach: number }
+  | { readonly type: "dash"; readonly x: number; readonly y: number; readonly distance: number };
+
+/** Lo que el servidor dice del jugador local. */
+export interface Truth extends Point {
+  readonly ackSeq: number;
+  /** Pasos simulados desde que aplicó esa orden. */
+  readonly steps: number;
+  readonly speed: number;
+  readonly dash: Point | null;
+}
+
+interface Pending {
   seq: number;
   /** Tick local en el que estaba la predicción al dar la orden. */
   tick: number;
-  target: { x: number; y: number } | null;
+  order: Order;
 }
 
+const STOP: Order = { type: "stop" };
 const HISTORY = 256;
 /** Diferencia tolerada con el servidor. Cubre de sobra el redondeo de las posiciones enviadas. */
 const TOLERANCE = 0.5;
@@ -27,8 +45,9 @@ const TELEPORT = 400;
 export class Predictor {
   private readonly body: Body;
   private tick = 0;
-  private seq = 0;
-  private orders: Order[];
+  /** La primera es la última confirmada; las demás van de camino. */
+  private orders: Pending[];
+  private current: Order = STOP;
   private readonly histX = new Float64Array(HISTORY);
   private readonly histY = new Float64Array(HISTORY);
   private prevX: number;
@@ -40,42 +59,43 @@ export class Predictor {
   corrections = 0;
   lastCorrection = 0;
 
-  constructor(private readonly nav: NavGrid, x: number, y: number, speed: number) {
-    this.body = createBody(x, y, speed);
-    this.prevX = x;
-    this.prevY = y;
-    this.orders = [{ seq: 0, tick: 0, target: null }];
+  constructor(
+    private readonly nav: NavGrid,
+    start: Truth,
+    /** Última posición conocida de una unidad, o undefined si ya no se ve. */
+    private readonly locate: (unit: number) => Point | undefined,
+  ) {
+    this.body = createBody(start.x, start.y, start.speed);
+    this.prevX = start.x;
+    this.prevY = start.y;
+    this.orders = [{ seq: start.ackSeq, tick: -start.steps, order: STOP }];
     this.record();
   }
 
-  /** Aplica una orden al instante y devuelve el número con el que hay que enviarla. */
-  order(target: { x: number; y: number } | null): number {
-    const order: Order = { seq: ++this.seq, tick: this.tick, target };
-    this.orders.push(order);
+  /** Aplica una orden al instante. `seq` es el número con el que se envía. */
+  order(seq: number, order: Order): void {
+    this.orders.push({ seq, tick: this.tick, order });
     this.apply(order);
-    return order.seq;
   }
 
   step(): void {
     this.prevX = this.body.x;
     this.prevY = this.body.y;
-    stepBody(this.body, DT);
-    this.tick++;
-    this.record();
+    this.advance();
   }
 
-  /**
-   * Compara con el servidor.
-   * @param ackSeq última orden que ha aplicado
-   * @param steps pasos simulados desde que la aplicó
-   */
-  reconcile(ackSeq: number, steps: number, x: number, y: number): void {
-    const i = this.orders.findIndex((o) => o.seq === ackSeq);
-    if (i < 0) return;
+  reconcile(truth: Truth): void {
+    this.body.speed = truth.speed;
+    const i = this.orders.findIndex((o) => o.seq === truth.ackSeq);
+    if (i < 0) {
+      // Orden que no dimos nosotros (de antes de reaparecer): se parte de lo que diga el servidor.
+      if (truth.ackSeq > this.orders.at(-1)!.seq) this.orders = [{ seq: truth.ackSeq, tick: this.tick - truth.steps, order: STOP }];
+      return;
+    }
     if (i > 0) this.orders.splice(0, i);
     const acked = this.orders[0]!;
 
-    let at = acked.tick + steps;
+    let at = acked.tick + truth.steps;
     // El servidor sigue con la orden anterior porque la nueva aún va de camino. Nosotros ya hemos
     // cambiado de rumbo, así que no hay nada comparable hasta que la confirme.
     const next = this.orders[1];
@@ -88,34 +108,35 @@ export class Predictor {
       at = this.tick;
     }
 
-    const known = this.tick - at < HISTORY;
-    if (known) {
-      const dx = this.histX[at % HISTORY]! - x;
-      const dy = this.histY[at % HISTORY]! - y;
+    if (at >= 0 && this.tick - at < HISTORY) {
+      const dx = this.histX[at % HISTORY]! - truth.x;
+      const dy = this.histY[at % HISTORY]! - truth.y;
       if (dx * dx + dy * dy <= TOLERANCE * TOLERANCE) return;
     } else {
       at = this.tick;
     }
-    this.replay(at, x, y);
+    this.replay(at, truth);
   }
 
-  private replay(from: number, x: number, y: number): void {
+  private replay(from: number, truth: Truth): void {
     const b = this.body;
     const oldX = b.x;
     const oldY = b.y;
     const now = this.tick;
 
-    b.x = x;
-    b.y = y;
-    this.apply(this.orders[0]!);
+    b.x = truth.x;
+    b.y = truth.y;
+    b.dash = truth.dash;
+    // El salto ya confirmado viene en `truth.dash`; repetirlo lo haría saltar dos veces.
+    const acked = this.orders[0]!.order;
+    this.apply(acked.type === "dash" ? STOP : acked);
     this.tick = from;
+    this.record();
     let next = 1;
     for (;;) {
-      while (next < this.orders.length && this.orders[next]!.tick <= this.tick) this.apply(this.orders[next++]!);
-      this.record();
+      while (next < this.orders.length && this.orders[next]!.tick <= this.tick) this.apply(this.orders[next++]!.order);
       if (this.tick === now) break;
-      stepBody(b, DT);
-      this.tick++;
+      this.advance();
     }
 
     const cx = oldX - b.x;
@@ -143,19 +164,27 @@ export class Predictor {
     out.y = this.prevY + (this.body.y - this.prevY) * alpha + this.errY;
   }
 
-  /** Destino final de la orden en curso, si aún no ha llegado. */
-  get destination(): { x: number; y: number } | null {
-    const { path, leg } = this.body;
-    return leg < path.length ? { x: path[path.length - 2]!, y: path[path.length - 1]! } : null;
+  private apply(order: Order): void {
+    this.current = order;
+    if (order.type === "move") moveTo(this.body, this.nav, order.x, order.y);
+    else if (order.type === "dash") startDash(this.body, this.nav, order.x, order.y, order.distance);
+    else if (order.type === "stop") stop(this.body);
   }
 
-  private apply(o: Order): void {
-    if (o.target) moveTo(this.body, this.nav, o.target.x, o.target.y);
-    else stop(this.body);
+  private advance(): void {
+    if (this.current.type === "attack") {
+      const t = this.locate(this.current.target);
+      if (t) chase(this.body, this.nav, t.x, t.y, this.current.reach);
+      else stop(this.body);
+    }
+    stepBody(this.body, DT);
+    this.tick++;
+    this.record();
   }
 
   private record(): void {
-    this.histX[this.tick % HISTORY] = this.body.x;
-    this.histY[this.tick % HISTORY] = this.body.y;
+    const i = this.tick % HISTORY;
+    this.histX[i] = this.body.x;
+    this.histY[i] = this.body.y;
   }
 }

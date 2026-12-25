@@ -1,5 +1,6 @@
 import { Client, type Room } from "@colyseus/sdk";
-import { MatchState, Msg, packPosition, parseRoomCode, ROOM_NAME, type JoinOptions, type MovePayload, type StopPayload } from "@pliegue/protocol";
+import { MatchState, Msg, packPosition, parseRoomCode, ROOM_NAME, type JoinOptions } from "@pliegue/protocol";
+import type { Point, Slot } from "@pliegue/sim";
 
 const params = new URLSearchParams(location.search);
 
@@ -29,10 +30,13 @@ export async function joinMatch(options: JoinOptions): Promise<MatchRoom> {
   return room;
 }
 
-export function sendMove(room: MatchRoom, seq: number, target: { x: number; y: number }): void {
-  room.send(Msg.Move, [seq, packPosition(target.x), packPosition(target.y)] satisfies MovePayload);
-}
-
-export function sendStop(room: MatchRoom, seq: number): void {
-  room.send(Msg.Stop, [seq] satisfies StopPayload);
-}
+/** Envía los clics y habilidades, con posiciones ya empaquetadas. */
+export const send = {
+  move: (room: MatchRoom, seq: number, p: Point) => room.send(Msg.Move, [seq, packPosition(p.x), packPosition(p.y)]),
+  stop: (room: MatchRoom, seq: number) => room.send(Msg.Stop, [seq]),
+  attack: (room: MatchRoom, seq: number, unit: number) => room.send(Msg.Attack, [seq, unit]),
+  dash: (room: MatchRoom, seq: number, slot: Slot, p: Point) => room.send(Msg.Dash, [seq, slot, packPosition(p.x), packPosition(p.y)]),
+  cast: (room: MatchRoom, slot: Slot, p: Point) => room.send(Msg.Cast, [slot, packPosition(p.x), packPosition(p.y)]),
+  champion: (room: MatchRoom, id: number) => room.send(Msg.Champion, id),
+  start: (room: MatchRoom) => room.send(Msg.Start),
+};

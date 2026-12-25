@@ -38,8 +38,8 @@
 ## Fases
 
 - [x] **0. Base y red:** dos navegadores en la misma sala, probados con 100 ms de latencia simulada.
-- [ ] **1. Combate:** una calle, dos campeones, súbditos, torres, niebla y victoria.
-- [ ] **2. Jugar con amigos:** selección de campeón, bots y despliegue.
+- [x] **1. Combate:** una calle, dos campeones (Dardo y Grapa), súbditos, torres, niebla y victoria.
+- [ ] **2. Jugar con amigos:** bots y despliegue.
 - [ ] **3. Juego completo:** mapa 3v3, jungla, corriente, dragón, seis campeones, niveles y unos 12 objetos.
 - [ ] **4. Pulido:** sonido, efectos, señales de equipo, opciones gráficas y equilibrio.
 

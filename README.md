@@ -2,7 +2,7 @@
 
 MOBA 3v3 de papel y tinta para navegador. Dos clanes de origami, Índigo y Bermellón, se disputan un escritorio gigante.
 
-**Estado: fase 0.** Ya hay salas compartidas por enlace y movimiento en red. Las figuras y el mapa son provisionales. El [plan completo](docs/plan.md) explica lo que viene después.
+**Estado: fase 1.** Se pueden jugar partidas completas de hasta 3 contra 3 en una calle, con dos campeones (Dardo y Grapa), súbditos, torres y niebla de guerra. El [plan completo](docs/plan.md) explica lo que viene después.
 
 ## Empezar
 
@@ -16,7 +16,14 @@ pnpm install
 pnpm dev
 ```
 
-Abre http://localhost:5173, entra en la sala y copia el enlace en otra ventana. Clic derecho para moverte y `S` para parar.
+Abre http://localhost:5173, entra en la sala y copia el enlace en otra ventana. Elegid campeón y pulsad **Empezar partida**. Gana quien derribe el Gran Sello del rival; antes hay que tirar sus dos tinteros, en orden.
+
+| Control | Acción |
+|---|---|
+| Clic derecho | Moverse, o atacar si hay un enemigo bajo el cursor |
+| `Q` `W` `E` `R` | Habilidades, hacia el cursor |
+| `A` | Atacar al enemigo más cercano al cursor |
+| `S` | Parar |
 
 Los amigos que estén en tu misma red pueden entrar cambiando `localhost` por la IP de tu ordenador. Jugar por internet requiere desplegar el servidor, que forma parte de la fase 2.
 
@@ -46,9 +53,9 @@ pnpm start
 
 | Orden | Qué hace |
 |---|---|
-| `pnpm test` | Reglas, predicción, interpolación y salas |
+| `pnpm test` | Reglas, combate, predicción, interpolación, niebla y salas |
 | `pnpm e2e` | Dos navegadores en la misma sala con 100 ms de latencia (requiere `pnpm build`) |
-| `pnpm carga` | Red y CPU con 6 jugadores y 60 unidades más |
+| `pnpm carga` | Red y CPU con 6 campeones y 54 súbditos peleando a la vez |
 | `pnpm check` | Tipos, pruebas, compilación y navegadores |
 
 La primera vez, `pnpm e2e` necesita `pnpm exec playwright install chromium`.
@@ -57,7 +64,7 @@ La primera vez, `pnpm e2e` necesita `pnpm exec playwright install chromium`.
 
 | Carpeta | Contenido |
 |---|---|
-| `packages/sim` | Reglas del juego: mapa, rutas y movimiento. Sin red ni gráficos |
+| `packages/sim` | Reglas del juego: mapa, movimiento, combate y campeones. Sin red ni gráficos |
 | `packages/protocol` | Estado sincronizado y mensajes entre cliente y servidor |
 | `packages/server` | Salas y bucle de la partida (Colyseus) |
 | `packages/client` | Dibujo (PixiJS), interfaz (Preact), predicción e interpolación |

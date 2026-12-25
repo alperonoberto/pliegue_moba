@@ -6,7 +6,8 @@ const LAG_PORT = 2578;
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
-  workers: 1,
+  fullyParallel: true,
+  workers: process.env.CI ? 1 : 2,
   // Todo pasa por la red lenta simulada: 100 ms de ida y vuelta y llegadas irregulares.
   use: { baseURL: `http://localhost:${LAG_PORT}`, viewport: { width: 1280, height: 720 } },
   webServer: [

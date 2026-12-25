@@ -11,6 +11,8 @@ El servidor decide todo. Simula 30 pasos por segundo y, al terminar cada uno, en
 
 Mientras una orden nueva va de camino, el servidor sigue informando de la anterior. Esos datos no se comparan: no hay nada equivalente hasta que confirme la nueva.
 
+Los saltos y las persecuciones también se predicen. Las demás habilidades esperan al servidor.
+
 Las diferencias aparecen sobre todo al cambiar de dirección, cuando la red irregular hace que la orden llegue un paso antes o después.
 
 Colyseus trae su propia predicción, pero necesita que el cliente envíe una entrada en cada tick. En un juego de clic para mover basta con enviar las órdenes, así que `packages/client/src/net/predictor.ts` hace lo justo para eso.
@@ -21,6 +23,16 @@ Colyseus trae su propia predicción, pero necesita que el cliente envíe una ent
 
 Se dibujan un poco en el pasado, entre dos posiciones conocidas. Ese retraso se adapta a la red: 50 ms si es estable y hasta 250 ms si los paquetes llegan muy irregulares.
 
+## La niebla
+
+El servidor calcula qué ve cada equipo, por distancia y sin atravesar muros, y solo envía esas unidades. Modificar el cliente no permite ver a un enemigo oculto. Cada equipo comparte una vista de Colyseus, así que los cambios se codifican una vez por equipo y no una por jugador.
+
+La sombra que se dibuja (`packages/client/src/render/fog.ts`) es solo un efecto visual.
+
+## Los sucesos
+
+Los disparos, golpes, habilidades y caídas viajan como listas de números (`packages/protocol/src/events.ts`) y el cliente anima el resto. Un disparo cuesta un mensaje pequeño, no una posición por tick. Salen antes que el estado de ese tick, para que el cliente aún conozca a quien acaba de caer.
+
 ## El bucle del servidor
 
 `packages/server/src/loop.ts` sustituye al de Colyseus. Aquel usa `setInterval(33)` para pasos de 33,33 ms, por lo que cada pocos segundos se saltaría uno.
@@ -28,4 +40,4 @@ Se dibujan un poco en el pasado, entre dos posiciones conocidas. Ese retraso se 
 ## Límites conocidos
 
 - Colyseus usa WebSocket, que va sobre TCP: si se pierde un paquete, los siguientes esperan. En redes con muchas pérdidas habrá tirones. Colyseus ofrece WebTransport, que lo evitaría, pero lo marca como experimental y Safari no lo admite.
-- Todos los jugadores reciben la posición de todos. La niebla de guerra, en la fase 1, filtrará en el servidor lo que cada equipo no ve.
+- Los proyectiles rectos y los avisos de zona se envían a los dos equipos, porque pueden entrar en la visión más tarde. El cliente no los dibuja dentro de la niebla, pero alguien que modifique el suyo podría verlos.

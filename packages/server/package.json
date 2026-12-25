@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@colyseus/core": "^0.18.30",
+    "@colyseus/schema": "^5.0.53",
     "@colyseus/ws-transport": "^0.18.5",
     "@pliegue/protocol": "workspace:*",
     "@pliegue/sim": "workspace:*",

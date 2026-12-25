@@ -1,33 +1,37 @@
-import { HERO_RADIUS, Team, type GameMap } from "@pliegue/sim";
-import { Application, Container, Sprite, Text } from "pixi.js";
-import { DESK, TEAM_COLORS } from "./palette.ts";
+import type { UnitState } from "@pliegue/protocol";
+import type { GameMap } from "@pliegue/sim";
+import { Application, Container, Sprite } from "pixi.js";
+import { Effects } from "./effects.ts";
+import { Fog, type Viewer } from "./fog.ts";
+import { DESK } from "./palette.ts";
 import { createGround, createTextures, type Textures } from "./shapes.ts";
+import { UnitView, type Layers } from "./unitView.ts";
 
 /** Alto del mundo visible. Es fijo para que una pantalla mayor no dé ventaja vertical. */
 const VIEW_HEIGHT = 1300;
-const MARKER_MS = 350;
-
-export interface UnitView {
-  sprite: Sprite;
-  shadow: Sprite;
-  label: Text;
-  angle: number;
-  lastX: number;
-  lastY: number;
-}
 
 export class Scene {
+  readonly effects: Effects;
+  readonly fog: Fog;
+  private readonly textures: Textures;
   private readonly world = new Container({ isRenderGroup: true });
-  private readonly shadows = new Container();
-  private readonly bodies = new Container();
-  private readonly labels = new Container();
-  private readonly marker: Sprite;
-  private markerAge = MARKER_MS;
+  private readonly layers: Layers = {
+    ground: new Container(),
+    bodies: new Container(),
+    heroes: new Container(),
+    bars: new Container(),
+    labels: new Container(),
+  };
+  private readonly highlight: Sprite;
   private scale = 1;
 
-  private constructor(private readonly app: Application, private readonly textures: Textures, private readonly map: GameMap) {
-    this.marker = new Sprite({ texture: textures.ring, visible: false });
-    this.world.addChild(createGround(map), this.marker, this.shadows, this.bodies, this.labels);
+  private constructor(private readonly app: Application, private readonly map: GameMap) {
+    this.textures = createTextures(app.renderer);
+    this.fog = new Fog(map);
+    this.effects = new Effects(this.textures, (x, y) => this.fog.isVisible(x, y));
+    this.highlight = new Sprite({ texture: this.textures.ring, visible: false, tint: 0x9e2c1b });
+    const { ground, bodies, heroes, bars, labels } = this.layers;
+    this.world.addChild(createGround(map), this.fog.sprite, this.effects.below, ground, this.highlight, bodies, heroes, this.effects.above, bars, labels);
     app.stage.addChild(this.world);
   }
 
@@ -47,61 +51,23 @@ export class Scene {
       eventMode: "none",
     });
     parent.append(app.canvas);
-    return new Scene(app, createTextures(app.renderer), map);
+    return new Scene(app, map);
   }
 
   get canvas(): HTMLCanvasElement {
     return this.app.canvas;
   }
 
-  addUnit(name: string, team: Team, x: number, y: number): UnitView {
-    const view: UnitView = {
-      shadow: new Sprite({ texture: this.textures.hero[team], tint: 0x000000, alpha: 0.18 }),
-      sprite: new Sprite({ texture: this.textures.hero[team] }),
-      label: new Text({
-        text: name,
-        anchor: { x: 0.5, y: 1 },
-        style: { fontFamily: "system-ui, sans-serif", fontSize: 26, fontWeight: "600", fill: TEAM_COLORS[team].dark },
-      }),
-      // Al aparecer, cada equipo mira hacia el rival.
-      angle: team === Team.Indigo ? 0 : Math.PI,
-      lastX: x,
-      lastY: y,
-    };
-    this.shadows.addChild(view.shadow);
-    this.bodies.addChild(view.sprite);
-    this.labels.addChild(view.label);
-    return view;
+  addUnit(state: UnitState, name: string | undefined, mine: boolean): UnitView {
+    return new UnitView(this.layers, this.textures, state, name, mine);
   }
 
-  removeUnit(view: UnitView): void {
-    view.shadow.destroy();
-    view.sprite.destroy();
-    view.label.destroy();
-  }
-
-  updateUnit(view: UnitView, x: number, y: number, connected: boolean, ms: number): void {
-    const dx = x - view.lastX;
-    const dy = y - view.lastY;
-    view.lastX = x;
-    view.lastY = y;
-    if (dx * dx + dy * dy > 0.25) {
-      // Gira hacia donde avanza, por el lado más corto.
-      let diff = Math.atan2(dy, dx) - view.angle;
-      diff -= Math.PI * 2 * Math.round(diff / (Math.PI * 2));
-      view.angle += diff * (1 - 0.5 ** (ms / 30));
-    }
-    view.sprite.rotation = view.shadow.rotation = view.angle;
-    view.sprite.position.set(x, y);
-    view.sprite.alpha = connected ? 1 : 0.4;
-    view.shadow.position.set(x + 8, y + 12);
-    view.label.position.set(x, y - HERO_RADIUS - 12);
-  }
-
-  showMarker(x: number, y: number, team: Team): void {
-    this.marker.position.set(x, y);
-    this.marker.tint = TEAM_COLORS[team].mid;
-    this.markerAge = 0;
+  /** Rodea al enemigo que hay bajo el cursor. */
+  setHighlight(view: UnitView | null): void {
+    this.highlight.visible = view !== null;
+    if (!view) return;
+    this.highlight.position.set(view.x, view.y);
+    this.highlight.scale.set((view.radius + 14) / 100);
   }
 
   /** Centra la cámara, sin enseñar más que un margen fuera del mapa. */
@@ -123,14 +89,9 @@ export class Scene {
     return { x: (screenX - this.world.x) / this.scale, y: (screenY - this.world.y) / this.scale };
   }
 
-  render(ms: number): void {
-    if (this.markerAge < MARKER_MS) {
-      this.markerAge += ms;
-      const k = Math.min(1, this.markerAge / MARKER_MS);
-      this.marker.visible = k < 1;
-      this.marker.scale.set(1.1 - k * 0.8);
-      this.marker.alpha = 1 - k;
-    }
+  render(viewers: Iterable<Viewer>, ms: number): void {
+    this.fog.update(viewers, ms);
+    this.effects.update(ms);
     this.app.render();
   }
 

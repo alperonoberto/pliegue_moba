@@ -1,5 +1,5 @@
 import { HERO_RADIUS } from "./constants.ts";
-import type { GameMap } from "./map.ts";
+import type { GameMap, Rect } from "./map.ts";
 
 /** Lado de una celda de navegación, en unidades de mundo. */
 export const CELL = 40;
@@ -31,7 +31,7 @@ export class NavGrid {
   private heapKey: Int32Array;
   private heapSize = 0;
 
-  constructor(readonly map: GameMap, radius = HERO_RADIUS) {
+  constructor(map: GameMap, blocks: readonly Rect[], radius = HERO_RADIUS) {
     this.cols = Math.floor(map.width / CELL);
     this.rows = Math.floor(map.height / CELL);
     const n = this.cols * this.rows;
@@ -51,7 +51,7 @@ export class NavGrid {
         const x1 = x0 + CELL;
         const y1 = y0 + CELL;
         let ok = x0 >= radius && y0 >= radius && x1 <= map.width - radius && y1 <= map.height - radius;
-        for (const w of map.walls) {
+        for (const w of blocks) {
           if (!ok) break;
           const dx = Math.max(w.x - x1, x0 - (w.x + w.w), 0);
           const dy = Math.max(w.y - y1, y0 - (w.y + w.h), 0);
@@ -116,8 +116,9 @@ export class NavGrid {
     let tx = dx === 0 ? Infinity : ((sx > 0 ? cx + 1 : cx) * CELL - x0) / dx;
     let ty = dy === 0 ? Infinity : ((sy > 0 ? cy + 1 : cy) * CELL - y0) / dy;
 
-    let guard = Math.abs(ex - cx) + Math.abs(ey - cy) + 2;
-    while ((cx !== ex || cy !== ey) && guard-- > 0) {
+    // tx y ty son la fracción del recorrido en que se cruza el siguiente borde. A partir de 1 ya
+    // se ha llegado, aunque el destino caiga justo en un borde y la celda no coincida.
+    while ((cx !== ex || cy !== ey) && Math.min(tx, ty) < 1) {
       if (Math.abs(tx - ty) < 1e-9) {
         // Pasa por una esquina: exige que las dos celdas contiguas estén libres.
         if (!this.isWalkableCell(cx + sx, cy) || !this.isWalkableCell(cx, cy + sy)) return false;
@@ -134,7 +135,7 @@ export class NavGrid {
       }
       if (!this.isWalkableCell(cx, cy)) return false;
     }
-    return cx === ex && cy === ey;
+    return true;
   }
 
   /**
